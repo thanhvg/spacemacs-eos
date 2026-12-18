@@ -143,17 +143,23 @@ Each entry is either:
         "yaf" #'reddigg-view-frontpage
         "yas" #'reddigg-view-sub
         "yac" #'reddigg-view-comments))))
-
 (defun eos/init-virtual-comment ()
   (use-package virtual-comment
     :defer t
     :init
     (progn
-      (run-with-idle-timer 0
-                           nil
-                           (lambda ()
-                             (add-hook 'find-file-hook 'virtual-comment-mode)))
-      (add-hook 'virtual-comment-show-mode 'outline-minor-mode)
+      (run-with-idle-timer
+       0 nil (lambda ()
+               (add-hook 'find-file-hook 'virtual-comment-mode)))
+
+      ;; Load the integration and register its MCP server before a shell starts.
+      (with-eval-after-load 'agent-shell
+        (require 'virtual-comment-agent)
+        (virtual-comment-agent-setup))
+
+      ;; Uncomment to allow the agent to add and delete comments.
+      (setq virtual-comment-agent-allow-write t)
+
       (spacemacs/declare-prefix "cv" "virtual-comments")
       (spacemacs/set-leader-keys
         "cvv" #'virtual-comment-make
@@ -168,23 +174,22 @@ Each entry is either:
         "cva" #'virtual-comment-add-location
         "cvo" #'virtual-comment-goto-location
         "cvy" #'virtual-comment-remember-current-location
-        "cvr" #'virtual-comment-realign))
+        "cvr" #'virtual-comment-realign
+        "cvm" #'virtual-comment-merge-project
+        "cvS" #'virtual-comment-agent-send
+        "cvA" #'virtual-comment-agent-setup))
     :config
-    ;; (evilified-state-evilify
-    ;;   virtual-comment-show-mode virtual-comment-show-mode-map
-    ;;   "q" 'quit-window)
-
-    ;; (evilified-state-evilify-map virtual-comment-show-mode-map
-    ;;   :mode virtual-comment-show-mode
-    ;;   :bindings
-    ;;   "q" 'quit-window)
-
     (spacemacs/set-leader-keys-for-major-mode 'virtual-comment-show-mode
       "f" 'virtual-comment-show-set-filter
-      "F" 'virtual-comment-show-clear-filter)
+      "F" 'virtual-comment-show-clear-filter
+      "g" 'virtual-comment-go
+      "d" 'virtual-comment-show-delete-display-unit-at-point
+      "s" 'virtual-comment-agent-send
+      "S" 'virtual-comment-agent-send-all)
 
-    (evil-set-initial-state 'virtual-comment-show-mode-map 'normal)
+    (evil-set-initial-state 'virtual-comment-show-mode 'normal)
     (evil-collection-define-key 'normal 'virtual-comment-show-mode-map
+      (kbd "RET") 'virtual-comment-go
       (kbd "<backtab>") 'outline-show-all
       (kbd "<tab>") 'outline-toggle-children
       "[[" 'outline-previous-visible-heading
@@ -193,10 +198,11 @@ Each entry is either:
       (kbd "C-j") 'outline-forward-same-level
       "gk" 'outline-backward-same-level
       "gj" 'outline-forward-same-level
+      "s" 'virtual-comment-agent-send
+      "S" 'virtual-comment-agent-send-all
       "q" 'quit-window)
-
-    ;; (advice-add 'virtual-comment-make
-    ;;             :around #'spacemacs--advice-virtual-comment)
+    (evil-collection-define-key 'visual 'virtual-comment-show-mode-map
+      "s" 'virtual-comment-agent-send)
     :diminish virtual-comment-mode))
 
 (defun eos/init-helm-wordnut ()
